@@ -1,0 +1,52 @@
+# Python environments and generated files
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Backups and temporary output
+.backup*/
+backup/
+backups/
+PROJECT_STATUS.md
+*.bak
+*.backup
+*.tmp
+*.log
+
+# Downloaded models and caches
+.cache/
+cache/
+huggingface/
+models/
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+
+# Personal recordings and generated subtitle exports
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.aac
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.srt

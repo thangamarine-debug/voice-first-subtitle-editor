@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, sans-serif; color: var(--text, #262730); }
+      .editor { padding: 2px 1px 6px; }
+      textarea {
+        display: block; width: 100%; min-height: 82px; resize: vertical;
+        padding: 0.65rem 0.75rem; border: 1px solid rgba(128, 128, 128, 0.45);
+        border-radius: 0.5rem; background: var(--surface, transparent); color: inherit;
+        font: 1rem/1.55 system-ui, sans-serif; outline: none;
+      }
+      textarea:focus { border-color: #ff4b4b; box-shadow: 0 0 0 1px #ff4b4b; }
+      .selection { min-height: 1.25rem; padding: 0.25rem 0.2rem 0; color: #6b7280; font-size: 0.78rem; }
+      .selection strong { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <div class="editor">
+      <textarea id="subtitle" spellcheck="false" aria-label="Subtitle text"></textarea>
+      <div id="selection" class="selection" aria-live="polite">Select text to replace.</div>
+    </div>
+    <script>
+      (() => {
+        const textarea = document.getElementById("subtitle");
+        const selectionLabel = document.getElementById("selection");
+        let latestArgs = {};
+        let eventSequence = 0;
+        let suppressEvents = false;
+
+        function post(type, extra = {}) {
+          window.parent.postMessage({ isStreamlitMessage: true, type, ...extra }, "*");
+        }
+
+        function setHeight() {
+          post("streamlit:setFrameHeight", { height: 116 });
+        }
+
+        function currentSelection() {
+          const start = textarea.selectionStart ?? 0;
+          const end = textarea.selectionEnd ?? 0;
+          const text = textarea.value.slice(start, end);
+          selectionLabel.textContent = text
+            ? `Selected: ${text}`
+            : "Select text to replace.";
+          return { start, end, text };
+        }
+
+        function sendValue() {
+          if (suppressEvents) return;
+          const selected = currentSelection();
+          post("streamlit:setComponentValue", {
+            value: {
+              eventId: `${Date.now().toString(36)}-${++eventSequence}`,
+              lineNumber: latestArgs.lineNumber,
+              editorVersion: latestArgs.editorVersion,
+              text: textarea.value,
+              start: selected.start,
+              end: selected.end,
+              selectedText: selected.text
+            },
+            dataType: "json"
+          });
+        }
+
+        function render(args) {
+          latestArgs = args || {};
+          const text = String(latestArgs.text ?? "");
+          if (textarea.value !== text) textarea.value = text;
+          textarea.setAttribute("aria-label", `Subtitle ${latestArgs.lineNumber} text`);
+          textarea.disabled = Boolean(latestArgs.disabled);
+          textarea.dir = "auto";
+
+          const start = Number.isInteger(latestArgs.selectionStart) ? latestArgs.selectionStart : null;
+          const end = Number.isInteger(latestArgs.selectionEnd) ? latestArgs.selectionEnd : null;
+          if (start !== null && end !== null) {
+            suppressEvents = true;
+            requestAnimationFrame(() => {
+              textarea.setSelectionRange(
+                Math.min(start, textarea.value.length),
+                Math.min(end, textarea.value.length)
+              );
+              currentSelection();
+              suppressEvents = false;
+            });
+          } else {
+            currentSelection();
+          }
+          setHeight();
+        }
+
+        textarea.addEventListener("input", sendValue);
+        textarea.addEventListener("mouseup", sendValue);
+        textarea.addEventListener("keyup", sendValue);
+
+        window.addEventListener("message", (event) => {
+          if (event.data?.type === "streamlit:render") render(event.data.args);
+        });
+
+        post("streamlit:componentReady", { apiVersion: 1 });
+        setHeight();
+      })();
+    </script>
+  </body>
+</html>
